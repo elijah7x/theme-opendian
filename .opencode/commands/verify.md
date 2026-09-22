@@ -14,7 +14,7 @@ description: Opendian 改动的可视化验证清单（DEV_VAULT reload + 截图
 
 请按顺序执行并逐项汇报：
 
-1. 确认 `../DEV_VAULT/.obsidian/appearance.json` 的 `cssTheme` 是 `Opendian-dev`；
+1. 确认 `../../DEV_VAULT/.obsidian/appearance.json` 的 `cssTheme` 是 `Opendian-dev`；
    不是就提示我切换。symlink 已挂载，改动已生效，只需在 Obsidian 里 `Cmd+R` reload。
 2. 列出本次改动**应该肉眼检查**的 DEV_VAULT 测试文档（依据改动区段，从
    `表格测试.md / 按钮体系测试.md / 可访问性测试.md / Anthropic Design Reference.md`
