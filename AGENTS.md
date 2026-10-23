@@ -7,7 +7,10 @@ When in doubt, choose the more restrained, more "developer-tool" option.
 
 ## 纪律（必须遵守）
 
-1. **只改 `theme.css`，且只在本目录（`Opendian`）。** 这是唯一的 `main` 分支工作区。
+1. **主题样式开发只改 `theme.css`，且只在本目录（`Opendian` 仓库）。** 这是唯一的 `main` 分支工作区。
+   - **例外**：经用户明确授权的仓库隐私清理、资料外移与发布维护，可修改必要文件。
+   - **仓库布局（wrapper）**：主 checkout 是 `obsidian-theme/opendian/opendian/`；开发工具
+     （原 `.opencode/`）在外围 `../dev/opencode/`，宣传草稿在外围 `../promo/`，均不进仓库。
    - **单分支架构（自 v1.13.0 起）**：不再有 dev 分支，所有开发都在 main 上。
    - 发布流程是 `bump version + commit + tag + push`，由 GitHub Action 自动发 release。
 2. **改前先读。** 这是 2800+ 行的单文件，定位到目标区段（见下表）再动手，不要整文件重排。
@@ -23,11 +26,11 @@ When in doubt, choose the more restrained, more "developer-tool" option.
 
 ## 可视化验证回路
 
-DEV_VAULT 已通过 symlink 把本主题挂进 `../DEV_VAULT/.obsidian/themes/Opendian`，
+DEV_VAULT 已通过 symlink 把本主题挂进 `../../../DEV_VAULT/.obsidian/themes/Opendian`，
 改完 `theme.css` 后：
 
 1. 在 Obsidian 里 reload（`Cmd+R`）或在外观设置里切走再切回主题。
-2. 打开 `../DEV_VAULT` 里的测试文档对照：`表格测试.md`、`按钮体系测试.md`、
+2. 打开 `../../../DEV_VAULT` 里的测试文档对照：`表格测试.md`、`按钮体系测试.md`、
    `可访问性测试.md`、`Callout`/`Anthropic Design Reference.md` 等。
 3. 桌面截图比对前后（Obsidian 是 Electron，浏览器类 MCP 用不上，用系统截图）。
 4. 确认 light 和 dark 两种外观都正常。
@@ -162,7 +165,8 @@ v1.12.5 审核拒绝问题的关键。
 1. **校验红线**：tag 无 `v` 前缀、tag == manifest version、**manifest name == "Opendian"**、
    theme.css 无外部网络资源、必备文件齐全。任一不过 → fail，不发 release。
 2. **建 release**：`--latest`，非 draft，挂白名单资产（theme.css/manifest.json/README×2/截图×2）。
-   开发文件（AGENTS.md/.opencode/.github）留在仓库里，但不进 release 资产。
+   开发文件（AGENTS.md/.github）留在仓库但不进 release 资产；`.opencode/` 开发工具与
+   promo 草稿在外围 `../dev/`、`../promo/`，不进仓库。
 3. **自检**：latest tag == 推送 tag、theme.css+manifest.json 在、draft=false。任一不符 → fail。
 
 ### 仍需人工把关的（workflow 管不到的）
