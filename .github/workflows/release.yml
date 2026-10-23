@@ -9,8 +9,9 @@
 #
 # Single-branch architecture (since v1.13.0): development happens on main. The tag points
 # at a main commit whose manifest already has name="Opendian", so there is no name-rewrite
-# or cross-branch mirroring to do. Dev-only files (AGENTS.md, .opencode/, .github/) live
-# in the repo but are excluded from release assets by the upload whitelist.
+# or cross-branch mirroring to do. Dev-only files (AGENTS.md, .github/) live in the repo
+# but are excluded from release assets by the upload whitelist; agent tooling (../dev/)
+# and promo drafts (../promo/) live outside the repo.
 #
 # All release-compliance rules (see AGENTS.md "红线") are enforced as explicit steps.
 # A non-compliant release would de-index the theme from the community store (the v1.12.5
@@ -101,13 +102,16 @@ jobs:
       # ──────────────────────────────────────────────────────────────
       # 3. Create the release. --latest (never rely on GitHub's time-based guess),
       #    not --draft (a draft release is invisible to the store and would de-index us).
-      #    Assets are a whitelist — dev-only files (AGENTS.md/.opencode/.github) stay
-      #    in the repo but never enter the release.
+      #    Assets are a whitelist — dev-only files (AGENTS.md/.github) stay
+      #    in the repo but never enter the release; agent tooling lives outside it.
       # ──────────────────────────────────────────────────────────────
       - name: Build release notes (from commits since last release)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # gh CLI needs this; without it the lookup silently falls back
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
         run: |
           LAST_TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1 --json tagName --jq '.[0].tagName' || true)
-          if [ -n "$LAST_TAG" ] && [ "$LAST_TAG" != "${{ steps.meta.outputs.tag }}" ]; then
+          if [ -n "$LAST_TAG" ] && [ "$LAST_TAG" != "$RELEASE_TAG" ]; then
             NOTES=$(git log --pretty=format:'- %s' "${LAST_TAG}..HEAD" 2>/dev/null | head -50)
           else
             NOTES=$(git log --pretty=format:'- %s' -5)
@@ -122,6 +126,7 @@ jobs:
       - name: Create GitHub Release (latest, non-draft)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
         run: |
           # Whitelist of assets to attach. Only existing files are included.
           ASSETS=()
@@ -129,9 +134,9 @@ jobs:
             [ -f "$f" ] && ASSETS+=("$f")
           done
 
-          gh release create "${{ steps.meta.outputs.tag }}" \
+          gh release create "$RELEASE_TAG" \
             --latest \
-            --title "${{ steps.meta.outputs.tag }}" \
+            --title "$RELEASE_TAG" \
             --notes "$RELEASE_NOTES" \
             "${ASSETS[@]}"
 
@@ -142,20 +147,39 @@ jobs:
       - name: Self-check — tag, assets, draft status (with retry for API eventual consistency)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EXPECTED_TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          TAG="${{ steps.meta.outputs.tag }}"
-
           # GitHub's APIs for /releases/latest, draft status, and asset indexing are
           # eventually-consistent: a freshly-created release can read back as draft=true
           # or as not-yet-Latest for a few seconds. Poll with backoff rather than failing
           # on the first transient mismatch. Genuine failures persist across all attempts.
 
+          # Each check is a named function echoing the current value. poll_until calls the
+          # function directly — no eval, and the tag never re-enters shell parsing.
+          check_latest_tag() {
+            gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name'
+          }
+          check_required_assets() {
+            # Echoes "ok" only when both required assets are in the release.
+            local assets
+            assets=$(gh release view "$EXPECTED_TAG" --json assets --jq '.assets[].name') || return 1
+            for required in theme.css manifest.json; do
+              grep -qx "$required" <<<"$assets" || return 1
+            done
+            echo "ok"
+          }
+          check_not_draft() {
+            # Tag compared in awk, not interpolated into the jq program.
+            gh api "repos/$GITHUB_REPOSITORY/releases" \
+              --jq '.[] | [.tag_name, (.draft | tostring)] | @tsv' \
+              | awk -F'\t' -v tag="$EXPECTED_TAG" '$1 == tag { print $2 }'
+          }
+
           poll_until() {
-            # Args: label  expected_value  command_to_eval
-            local label="$1" expected="$2" cmd="$3"
+            # Args: label  expected_value  check_function
+            local label="$1" expected="$2" fn="$3" actual
             for attempt in 1 2 3 4 5 6 7 8; do
-              local actual
-              actual=$(eval "$cmd" 2>/dev/null || echo "")
+              actual=$("$fn" 2>/dev/null || true)
               if [ "$actual" = "$expected" ]; then
                 echo "  $label: '$actual' ✓"
                 return 0
@@ -167,26 +191,15 @@ jobs:
             exit 1
           }
 
-          echo "=== Check 1: latest release tag == $TAG ==="
-          poll_until "latest-tag" "$TAG" \
-            'gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq ".tag_name"'
+          echo "=== Check 1: latest release tag == $EXPECTED_TAG ==="
+          poll_until "latest-tag" "$EXPECTED_TAG" check_latest_tag
 
           echo "=== Check 2: required assets present (theme.css + manifest.json) ==="
-          # Returns "ok" only when both required assets are in the release; "" otherwise.
-          assets_ok() {
-            local assets
-            assets=$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null) || return 0
-            for required in theme.css manifest.json; do
-              grep -qx "$required" <<<"$assets" || return 0
-            done
-            echo "ok"
-          }
-          poll_until "required-assets" "ok" 'assets_ok'
+          poll_until "required-assets" "ok" check_required_assets
 
           echo "=== Check 3: not a draft ==="
-          poll_until "draft=false" "false" \
-            'gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[]|select(.tag_name==\"$TAG\")|.draft"'
+          poll_until "draft=false" "false" check_not_draft
 
           echo ""
           echo "All release-compliance checks passed."
-          echo "Release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
+          echo "Release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$EXPECTED_TAG"
