@@ -1193,6 +1193,14 @@ body:not(.is-mobile) .workspace-sidedock-vault-profile .clickable-icon:has(svg.l
   background-color: var(--oc-tint-3);
 }
 
+/* Keyboard focus in the tree: a 1px inset hairline instead of Obsidian's
+   2px outer ring, which reads as a heavy box around the active file. */
+body:not(.is-phone) .workspace-leaf.mod-active .tree-item-self.has-focus,
+body:not(.is-phone) .workspace-leaf.mod-active .tree-item-self.has-focus:focus-within,
+body:not(.is-phone) .workspace-leaf.mod-active .tree-item.has-focus > .tag-pane-tag {
+  box-shadow: inset 0 0 0 1px var(--oc-border-strong);
+}
+
 /* Beak rail on the active row. */
 .nav-file-title.is-active::before,
 .workspace-split.mod-left-split .tree-item-self.is-active::before {
