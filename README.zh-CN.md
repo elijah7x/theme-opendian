@@ -139,4 +139,4 @@ Opendian 支持 Obsidian 原生任务语法，也支持常见的 Minimal 风格�
 
 ## 许可证
 
-[MIT](LICENSE)
+[MITNC-1.0](LICENSE) · [https://github.com/the-shop/mitnc](https://github.com/the-shop/mitnc)
