@@ -139,4 +139,4 @@ Manual installation is also possible by downloading the latest release and placi
 
 ## License
 
-[MIT](LICENSE)
+[MITNC-1.0](LICENSE) · [https://github.com/the-shop/mitnc](https://github.com/the-shop/mitnc)
